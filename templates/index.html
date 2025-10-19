@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VMS Debug Tool - Web Interface</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body {
+            font-family: 'Consolas', 'Monaco', monospace;
+            margin: 0;
+            padding: 10px 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            height: calc(100vh - 80px);
+        }
+        
+        .left-panel {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            max-height: calc(100vh - 120px);
+        }
+        
+        /* Left panel scrollbar styling */
+        .left-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .left-panel::-webkit-scrollbar-track {
+            background-color: #e8f5e8;
+            border-radius: 4px;
+        }
+        
+        .left-panel::-webkit-scrollbar-thumb {
+            background-color: #4caf50;
+            border-radius: 4px;
+        }
+        
+        .left-panel::-webkit-scrollbar-thumb:hover {
+            background-color: #2e7d32;
+        }
+        
+        .right-panel {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .section {
+            margin-bottom: 25px;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            background-color: #fafafa;
+        }
+        
+        .section h3 {
+            margin: 0 0 15px 0;
+            color: #333;
+            border-bottom: 2px solid #007acc;
+            padding-bottom: 5px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group-inline {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            gap: 10px;
+        }
+        
+        .form-group-inline label {
+            min-width: 120px;
+            margin-bottom: 0;
+            flex-shrink: 0;
+        }
+        
+        .form-group-inline input {
+            flex: 1;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            box-sizing: border-box;
+        }
+        
+        button {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+        
+        .btn-primary {
+            background-color: #007acc;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: #005a9e;
+        }
+        
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background-color: #218838;
+        }
+        
+        .btn-warning {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-warning:hover {
+            background-color: #e0a800;
+        }
+        
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+        
+        button:disabled {
+            background-color: #e9ecef !important;
+            color: #6c757d !important;
+            cursor: not-allowed;
+        }
+        
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        
+        .status.connected {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.disconnected {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        #output {
+            flex: 1;
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            border: 1px solid #333;
+            max-height: calc(100vh - 160px);
+            min-height: 400px;
+        }
+        
+        /* Enhanced scrollbar styling */
+        #output::-webkit-scrollbar {
+            width: 12px;
+        }
+        
+        #output::-webkit-scrollbar-track {
+            background-color: #1b2e1b;
+            border-radius: 6px;
+        }
+        
+        #output::-webkit-scrollbar-thumb {
+            background-color: #4caf50;
+            border-radius: 6px;
+            border: 2px solid #1b2e1b;
+        }
+        
+        #output::-webkit-scrollbar-thumb:hover {
+            background-color: #66bb6a;
+        }
+        
+        #output::-webkit-scrollbar-corner {
+            background-color: #1b2e1b;
+        }
+        
+        /* Firefox scrollbar styling */
+        #output {
+            scrollbar-width: thin;
+            scrollbar-color: #4caf50 #1b2e1b;
+        }
+        
+        .output-line {
+            margin: 2px 0;
+        }
+        
+        .command {
+            color: #4fc1ff;
+            font-weight: bold;
+        }
+        
+        .success {
+            color: #4ec9b0;
+        }
+        
+        .error {
+            color: #f14c4c;
+        }
+        
+        .info {
+            color: #dcdcaa;
+        }
+        
+        .timestamp {
+            color: #808080;
+        }
+        
+        .normal {
+            color: #d4d4d4;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 24px;
+            margin-top: 10px;
+        }
+        
+        .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .output-header h3 {
+            margin: 0;
+            color: #333;
+        }
+        
+        .clear-btn {
+            padding: 5px 15px;
+            font-size: 12px;
+            width: auto;
+            margin: 0 2px;
+        }
+        
+        select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            box-sizing: border-box;
+            background-color: white;
+        }
+
+        input[type="number"], input[type="text"] {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            box-sizing: border-box;
+            background-color: white;
+        }
+
+        input[type="number"]:focus, input[type="text"]:focus, select:focus {
+            outline: none;
+            border-color: #007cba;
+            box-shadow: 0 0 0 2px rgba(0, 124, 186, 0.1);
+        }
+        
+        #tenant-details {
+            flex: 1;
+            background-color: #f8f9fa;
+            padding: 15px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            border-radius: 4px;
+            border: 1px solid #dee2e6;
+            max-height: calc(100vh - 160px);
+            min-height: 400px;
+        }
+        
+        #tenant-details::-webkit-scrollbar {
+            width: 12px;
+        }
+        
+        #tenant-details::-webkit-scrollbar-track {
+            background-color: #e8f5e8;
+            border-radius: 6px;
+        }
+        
+        #tenant-details::-webkit-scrollbar-thumb {
+            background-color: #4caf50;
+            border-radius: 6px;
+        }
+        
+        #tenant-details::-webkit-scrollbar-thumb:hover {
+            background-color: #2e7d32;
+        }
+        
+        .tenant-info-header {
+            background-color: #007acc;
+            color: white;
+            padding: 10px 15px;
+            margin: -15px -15px 15px -15px;
+            border-radius: 4px 4px 0 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .tenant-section {
+            background-color: white;
+            margin-bottom: 15px;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .tenant-section h4 {
+            margin: 0 0 10px 0;
+            color: #333;
+            border-bottom: 1px solid #dee2e6;
+            padding-bottom: 5px;
+        }
+        
+        .tenant-property {
+            display: flex;
+            margin-bottom: 8px;
+        }
+        
+        .tenant-property-name {
+            font-weight: bold;
+            min-width: 120px;
+            color: #495057;
+        }
+        
+        .tenant-property-value {
+            color: #212529;
+            font-family: 'Consolas', monospace;
+        }
+        
+        .database-view {
+            font-family: 'Consolas', monospace;
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .help-icon {
+            cursor: pointer;
+            margin-left: 8px;
+            font-size: 14px;
+            color: #007acc;
+            display: inline-block;
+            user-select: none;
+        }
+        
+        .help-icon:hover {
+            color: #005a9e;
+            transform: scale(1.1);
+            transition: all 0.2s ease;
+        }
+        
+        .help-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white;
+            border: 2px solid #007acc;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            max-width: 500px;
+            font-family: 'Consolas', 'Monaco', monospace;
+        }
+        
+        .help-popup h4 {
+            margin: 0 0 15px 0;
+            color: #007acc;
+            border-bottom: 1px solid #007acc;
+            padding-bottom: 5px;
+        }
+        
+        .help-popup-content {
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .help-popup-close {
+            position: absolute;
+            top: 8px;
+            right: 12px;
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: #999;
+            width: auto;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .help-popup-close:hover {
+            color: #333;
+        }
+        
+        .help-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+        }
+        
+        .popout-btn {
+            float: right;
+            background-color: #007acc;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-left: 10px;
+            width: auto;
+            margin-top: -2px;
+        }
+        
+        .popout-btn:hover {
+            background-color: #005a9e;
+            transform: scale(1.05);
+            transition: all 0.2s ease;
+        }
+        
+        /* Error Popup Styles */
+        .error-popup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .error-popup {
+            background-color: white;
+            border-radius: 12px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border: 3px solid #dc3545;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .error-popup-header {
+            background-color: #dc3545;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 9px 9px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .error-popup-header h3 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .error-popup-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+        
+        .error-popup-close:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        .error-popup-content {
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .error-message {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 20px;
+            color: #721c24;
+        }
+        
+        .error-details {
+            margin-bottom: 20px;
+        }
+        
+        .error-details h4 {
+            color: #333;
+            margin: 0 0 10px 0;
+            font-size: 14px;
+        }
+        
+        .error-details p {
+            color: #555;
+            margin: 0;
+            font-size: 14px;
+        }
+        
+        .error-suggestions {
+            margin-bottom: 20px;
+        }
+        
+        .error-suggestions h4 {
+            color: #333;
+            margin: 0 0 10px 0;
+            font-size: 14px;
+        }
+        
+        .error-suggestions ul {
+            margin: 0;
+            padding-left: 20px;
+            color: #555;
+            font-size: 14px;
+        }
+        
+        .error-suggestions li {
+            margin-bottom: 8px;
+        }
+        
+        .error-technical {
+            margin-bottom: 20px;
+        }
+        
+        .error-technical details {
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 10px;
+        }
+        
+        .error-technical summary {
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            outline: none;
+        }
+        
+        .error-technical summary:hover {
+            color: #333;
+        }
+        
+        .technical-error {
+            margin-top: 10px;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+        }
+        
+        .technical-error code {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            color: #e83e8c;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+        
+        .error-popup-footer {
+            background-color: #f8f9fa;
+            padding: 15px 20px;
+            border-radius: 0 0 9px 9px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            border-top: 1px solid #dee2e6;
+        }
+        
+        .error-popup-footer button {
+            padding: 8px 16px;
+            font-size: 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 1px solid;
+            width: auto;
+            margin: 0;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        @keyframes slideIn {
+            from { 
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+            to { 
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>VMS Debug Tool - Web Interface</h1>
+    
+    <div class="container">
+        <div class="left-panel">
+            <div class="section">
+                <h3>Server Connection</h3>
+                <div class="form-group-inline">
+                    <label for="host">Server IP:</label>
+                    <input type="text" id="host" value="vms1-tb163.versa-test.net">
+                </div>
+                <div class="form-group-inline">
+                    <label for="username">Username:</label>
+                    <input type="text" id="username" value="admin">
+                </div>
+                <div class="form-group-inline">
+                    <label for="ssh_password">SSH Password:</label>
+                    <input type="password" id="ssh_password" value="THS!5V3r5@vmsP@55">
+                </div>
+                <div class="form-group-inline">
+                    <label for="admin_password">Admin Password:</label>
+                    <input type="password" id="admin_password" value="THS!5V3r5@vmsP@55">
+                </div>
+                <button id="connect-btn" class="btn-primary" onclick="connect()">Connect</button>
+                <button id="disconnect-btn" class="btn-danger" onclick="disconnect()" disabled>Disconnect</button>
+                <div id="status" class="status disconnected">Status: Not Connected</div>
+            </div>
+            
+            <div class="section" id="operations-section" style="display:none;">
+                <h3>Operations</h3>
+                <button id="kubectl-btn" class="btn-success" onclick="runKubectl()" disabled>Run Kubectl Commands</button>
+                <button id="tenant-btn" class="btn-success" onclick="buildTenantData()" disabled style="display:none;">Build Tenant Data</button>
+                <button id="show-db-btn" class="btn-warning" onclick="showTenantDatabase()" disabled>Show Tenant Database</button>
+            </div>
+            
+            <div class="section" id="tenant-section" style="display:none;">
+                <h3>Tenant Selection</h3>
+                <div class="form-group">
+                    <label for="tenant-select">Select Tenant:</label>
+                    <select id="tenant-select" onchange="selectTenant()">
+                        <option value="">-- Select a tenant --</option>
+                    </select>
+                </div>
+                <button id="refresh-tenants-btn" class="btn-secondary" onclick="refreshTenantList()">Refresh List</button>
+            </div>
+            
+            <div class="section" id="redis-section" style="display:none;">
+                <h3>Redis Keys</h3>
+                <div class="form-group">
+                    <label for="redis-keys-select">Select Redis Key:</label>
+                    <select id="redis-keys-select" onchange="selectRedisKey()">
+                        <option value="">-- Select a Redis key --</option>
+                    </select>
+                </div>
+                <button id="refresh-keys-btn" class="btn-secondary" onclick="refreshRedisKeys()" disabled>Refresh Keys</button>
+                <button id="view-key-btn" class="btn-warning" onclick="viewRedisKeyValue()" disabled>View Key Value</button>
+            </div>
+            
+            <div class="section" id="configmaps-section" style="display:none;">
+                <h3>ConfigMaps</h3>
+                <div class="form-group">
+                    <label for="configmaps-select">Select ConfigMap:</label>
+                    <select id="configmaps-select" onchange="selectConfigMap()">
+                        <option value="">-- Select a ConfigMap --</option>
+                    </select>
+                </div>
+                <button id="refresh-configmaps-btn" class="btn-secondary" onclick="refreshConfigMaps()" disabled>Refresh ConfigMaps</button>
+                <button id="show-configmap-json-btn" class="btn-success" onclick="showConfigMapJSON()" disabled>Show Config-Map</button>
+            </div>
+            
+            <div class="section" id="logs-section" style="display:none;">
+                <h3>System Logs <span class="help-icon" onclick="showLogsHelp()" title="Show path information">ℹ️</span></h3>
+                <div class="form-group">
+                    <label for="logs-select">Select Log File:</label>
+                    <select id="logs-select" onchange="selectLogFile()">
+                        <option value="">-- Select a Log file --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="log-lines">Number of lines:</label>
+                    <select id="log-lines">
+                        <option value="500">500</option>
+                        <option value="1500" selected>1500</option>
+                        <option value="5000">5000</option>
+                        <option value="10000">10000</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="log-filter">Log filter:</label>
+                    <select id="log-filter">
+                        <option value="all">All</option>
+                        <option value="errors">Errors</option>
+                        <option value="pretty">Pretty format</option>
+                    </select>
+                </div>
+                <button id="view-log-btn" class="btn-warning" onclick="viewLogFile()" disabled>View Logs</button>
+            </div>
+        </div>
+        
+        <div class="right-panel">
+            <div class="output-header">
+                <h3 id="panel-title">Command Execution Output</h3>
+                <div>
+                    <button class="btn-secondary clear-btn" onclick="switchToOutput()">Command Output</button>
+                    <button class="btn-secondary clear-btn" onclick="clearOutput()">Clear</button>
+                </div>
+            </div>
+            <div id="output"></div>
+            <div id="tenant-details" style="display:none;">
+                <div id="tenant-info-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let connected = false;
+        let currentTenantRedisKeys = [];
+
+        // Utility function to safely access DOM elements and prevent null reference errors
+        function safeGetElement(id) {
+            const element = document.getElementById(id);
+            if (!element) {
+                console.warn(`Element with id '${id}' not found`);
+            }
+            return element;
+        }
+
+        // Utility function to safely set element display style
+        function safeSetDisplay(id, display) {
+            const element = safeGetElement(id);
+            if (element) {
+                element.style.display = display;
+            }
+        }
+
+        // Socket event handlers
+        socket.on('connect', function() {
+            console.log('Connected to server');
+        });
+
+        socket.on('log_output', function(data) {
+            const output = document.getElementById('output');
+            const line = document.createElement('div');
+            line.className = `output-line ${data.tag}`;
+            line.innerHTML = `<span class="timestamp">[${data.timestamp}]</span> ${escapeHtml(data.message)}`;
+            output.appendChild(line);
+            output.scrollTop = output.scrollHeight;
+        });
+
+        socket.on('connection_status', function(data) {
+            connected = data.connected;
+            const status = document.getElementById('status');
+            const connectBtn = document.getElementById('connect-btn');
+            const disconnectBtn = document.getElementById('disconnect-btn');
+            const kubectlBtn = document.getElementById('kubectl-btn');
+            const tenantBtn = document.getElementById('tenant-btn');
+            const showDbBtn = document.getElementById('show-db-btn');
+            const inputs = document.querySelectorAll('input');
+
+            if (connected) {
+                status.textContent = 'Status: Connected';
+                status.className = 'status connected';
+                connectBtn.disabled = true;
+                disconnectBtn.disabled = false;
+                
+                // Show operations section immediately after connection
+                document.getElementById('operations-section').style.display = 'block';
+                
+                // Keep tenant section and logs section hidden until tenant data is built
+                
+                // Keep all buttons disabled until tenant data is built automatically
+                kubectlBtn.disabled = true;
+                tenantBtn.disabled = true;
+                showDbBtn.disabled = true;
+                document.getElementById('view-log-btn').disabled = true;
+                inputs.forEach(input => input.disabled = true);
+                
+                // Automatically start building tenant data after successful connection
+                setTimeout(() => {
+                    // Add status message
+                    const output = document.getElementById('output');
+                    const line = document.createElement('div');
+                    line.className = 'output-line info';
+                    const timestamp = new Date().toLocaleTimeString();
+                    line.innerHTML = `<span class="timestamp">[${timestamp}]</span> 🔄 Automatically building tenant data...`;
+                    output.appendChild(line);
+                    output.scrollTop = output.scrollHeight;
+                    
+                    buildTenantData();
+                }, 1000); // Wait 1 second after connection to start building tenant data
+            } else {
+                status.textContent = `Status: ${data.message}`;
+                status.className = 'status disconnected';
+                connectBtn.disabled = false;
+                disconnectBtn.disabled = true;
+                
+                // Show detailed error popup if error details are provided
+                if (data.error_details) {
+                    showConnectionErrorPopup(data.error_details);
+                }
+                
+                // Hide all sections except Server Connection when disconnected
+                document.getElementById('operations-section').style.display = 'none';
+                document.getElementById('logs-section').style.display = 'none';
+                document.getElementById('tenant-section').style.display = 'none';
+                document.getElementById('redis-section').style.display = 'none';
+                document.getElementById('configmaps-section').style.display = 'none';
+                
+                // Disable all operation buttons on disconnect
+                kubectlBtn.disabled = true;
+                tenantBtn.disabled = true;
+                showDbBtn.disabled = true;
+                // Disable logs buttons on disconnect
+                document.getElementById('view-log-btn').disabled = true;
+                inputs.forEach(input => input.disabled = false);
+                
+                // Clear all dropdowns safely
+                const tenantSelect = safeGetElement('tenant-select');
+                const redisKeysSelect = safeGetElement('redis-keys-select');
+                const configmapsSelect = safeGetElement('configmaps-select');
+                const logsSelect = safeGetElement('logs-select');
+                
+                if (tenantSelect) tenantSelect.innerHTML = '<option value="">-- Select a tenant --</option>';
+                if (redisKeysSelect) redisKeysSelect.innerHTML = '<option value="">-- Select a Redis key --</option>';
+                if (configmapsSelect) configmapsSelect.innerHTML = '<option value="">-- Select a ConfigMap --</option>';
+                if (logsSelect) logsSelect.innerHTML = '<option value="">-- Select a Log file --</option>';
+                
+                // Hide tenant sections safely
+                safeSetDisplay('tenant-details', 'none');
+                
+                // Clear output and switch to output view safely
+                const outputElement = safeGetElement('output');
+                if (outputElement) {
+                    outputElement.innerHTML = '';
+                    outputElement.style.display = 'block';
+                }
+                safeSetDisplay('tenant-details', 'none');
+                
+                // Update panel title and tenant info safely
+                const panelTitle = safeGetElement('panel-title');
+                const tenantInfoContent = safeGetElement('tenant-info-content');
+                
+                if (panelTitle) panelTitle.textContent = 'Command Execution Output';
+                if (tenantInfoContent) tenantInfoContent.innerHTML = '';
+                
+                // Clear stored Redis keys
+                currentTenantRedisKeys = [];
+                
+                // Disable all action buttons safely
+                const refreshKeysBtn = safeGetElement('refresh-keys-btn');
+                const viewKeyBtn = safeGetElement('view-key-btn');
+                const refreshConfigmapsBtn = safeGetElement('refresh-configmaps-btn');
+                const showConfigmapJsonBtn = safeGetElement('show-configmap-json-btn');
+                
+                if (refreshKeysBtn) refreshKeysBtn.disabled = true;
+                if (viewKeyBtn) viewKeyBtn.disabled = true;
+                if (refreshConfigmapsBtn) refreshConfigmapsBtn.disabled = true;
+                if (showConfigmapJsonBtn) showConfigmapJsonBtn.disabled = true;
+            }
+        });
+
+        socket.on('clear_output_response', function(data) {
+            document.getElementById('output').innerHTML = '';
+        });
+
+        socket.on('tenant_data', function(data) {
+            console.log('Tenant data received:', data);
+        });
+
+        socket.on('tenant_database_updated', function(data) {
+            updateTenantDropdown(data.tenants);
+            
+            // Show tenant and logs sections only after tenant data is available
+            document.getElementById('tenant-section').style.display = 'block';
+            document.getElementById('logs-section').style.display = 'block';
+            
+            // Enable all operations buttons only after tenant data is built
+            document.getElementById('kubectl-btn').disabled = false;
+            document.getElementById('show-db-btn').disabled = false;
+            // Enable log files since they are automatically scanned during tenant data building
+            document.getElementById('view-log-btn').disabled = false;
+            
+            // Add success message to indicate tenant data building is complete
+            const output = document.getElementById('output');
+            const line = document.createElement('div');
+            line.className = 'output-line success';
+            const timestamp = new Date().toLocaleTimeString();
+            line.innerHTML = `<span class="timestamp">[${timestamp}]</span> ✓ Tenant data building completed! All operations are now available.`;
+            output.appendChild(line);
+            output.scrollTop = output.scrollHeight;
+        });
+
+        socket.on('tenant_list_response', function(data) {
+            updateTenantDropdown(data.tenants);
+        });
+
+        socket.on('tenant_info_response', function(data) {
+            displayTenantInfo(data.tenant, data.info, data.error);
+        });
+
+        socket.on('show_database_response', function(data) {
+            displayTenantDatabase(data.database);
+        });
+
+        socket.on('redis_keys_response', function(data) {
+            updateRedisKeysDropdown(data.tenant, data.keys, data.error);
+            
+            // Store Redis keys for tenant details display
+            if (!data.error && data.keys) {
+                currentTenantRedisKeys = data.keys;
+                
+                // Refresh tenant info if currently displayed and matches the tenant
+                const tenantSelect = document.getElementById('tenant-select');
+                const detailsDiv = document.getElementById('tenant-details');
+                if (tenantSelect.value === data.tenant && detailsDiv.style.display === 'block') {
+                    // Re-emit select_tenant to refresh the display with Redis keys
+                    socket.emit('select_tenant', { tenant: data.tenant });
+                }
+            } else {
+                currentTenantRedisKeys = [];
+            }
+        });
+
+        socket.on('redis_key_value_response', function(data) {
+            console.log('DEBUG: Received redis_key_value_response:', data);
+            
+            const outputDiv = document.getElementById('output');
+            const detailsDiv = document.getElementById('tenant-details');
+            const contentDiv = document.getElementById('tenant-info-content');
+            
+            if (data.error) {
+                console.log('DEBUG: Processing error response:', data.error);
+                // Add error to command output
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line error';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> Error getting Redis key value: ${escapeHtml(data.error)}`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+            } else if (data.value) {
+                console.log('DEBUG: Processing successful response with value:', data.value);
+                // Display Redis key value in tenant details panel
+                let html = `<div class="tenant-info-header">Redis Key Value</div>`;
+                
+                html += '<div class="tenant-section">';
+                html += '<h4>Key Information</h4>';
+                html += `<div class="tenant-property">
+                    <div class="tenant-property-name">Tenant:</div>
+                    <div class="tenant-property-value">${data.tenant}</div>
+                </div>`;
+                html += `<div class="tenant-property">
+                    <div class="tenant-property-name">Key:</div>
+                    <div class="tenant-property-value">${data.key}</div>
+                </div>`;
+                html += '</div>';
+                
+                html += '<div class="tenant-section">';
+                html += '<h4>Key Value</h4>';
+                html += '<div class="database-view">';
+                
+                // Format the value properly
+                if (typeof data.value === 'object') {
+                    html += JSON.stringify(data.value, null, 2);
+                } else {
+                    html += escapeHtml(String(data.value));
+                }
+                
+                html += '</div>';
+                html += '</div>';
+                
+                contentDiv.innerHTML = html;
+                
+                // Switch to details panel to show the result
+                outputDiv.style.display = 'none';
+                detailsDiv.style.display = 'block';
+                document.getElementById('panel-title').textContent = `Redis Key: ${data.key}`;
+            } else {
+                console.log('DEBUG: Processing empty/null value response');
+                // Add message to command output
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line info';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> Key '${escapeHtml(data.key)}' not found or has no value.`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+            }
+        });
+
+        // ConfigMaps event listeners
+        socket.on('configmaps_response', function(data) {
+            updateConfigMapsDropdown(data.tenant, data.configmaps, data.error);
+        });
+
+        socket.on('configmap_json_details_response', function(data) {
+            console.log('DEBUG: Received configmap_json_details_response:', data);
+            
+            const outputDiv = document.getElementById('output');
+            const detailsDiv = document.getElementById('tenant-details');
+            const contentDiv = document.getElementById('tenant-info-content');
+            
+            if (data.error) {
+                console.log('DEBUG: Processing error response:', data.error);
+                // Add error to command output
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line error';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> Error getting ConfigMap details: ${escapeHtml(data.error)}`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+            } else if (data.details) {
+                console.log('DEBUG: Processing successful response with details:', data.details);
+                
+                // Store ConfigMap content globally for pop-out functionality
+                window.currentConfigMapContent = data.details;
+                window.currentConfigMapTenant = data.tenant;
+                window.currentConfigMapName = data.configmap;
+                
+                // Display ConfigMap details in both formats
+                let html = `<div class="tenant-info-header">
+                    ConfigMap Details - Raw & Pretty Formats
+                    <button class="popout-btn" onclick="popoutConfigMapContent()" title="Open in new window">⧉</button>
+                </div>`;
+                
+                html += '<div class="tenant-section">';
+                html += '<h4>ConfigMap Information</h4>';
+                html += `<div class="tenant-property">
+                    <div class="tenant-property-name">Tenant/Namespace:</div>
+                    <div class="tenant-property-value">${data.tenant}</div>
+                </div>`;
+                html += `<div class="tenant-property">
+                    <div class="tenant-property-name">ConfigMap Name:</div>
+                    <div class="tenant-property-value">${data.configmap}</div>
+                </div>`;
+                html += `<div class="tenant-property">
+                    <div class="tenant-property-name">Timestamp:</div>
+                    <div class="tenant-property-value">${data.details.timestamp}</div>
+                </div>`;
+                html += '</div>';
+                
+                // Add Raw Format Output (kubectl describe)
+                if (data.details.raw_format) {
+                    html += '<div class="tenant-section">';
+                    html += '<h4>Raw Format Output</h4>';
+                    html += `<p><strong>Command:</strong> <code>${data.details.raw_command}</code></p>`;
+                    html += '<div class="database-view">';
+                    html += escapeHtml(data.details.raw_format);
+                    html += '</div>';
+                    html += '</div>';
+                }
+                
+                // Add Pretty Format Output (kubectl get + jq)
+                if (data.details.pretty_format) {
+                    html += '<div class="tenant-section">';
+                    html += '<h4>Pretty Format Output (JSON)</h4>';
+                    html += `<p><strong>Command:</strong> <code>${data.details.pretty_command}</code></p>`;
+                    html += '<div class="database-view">';
+                    html += escapeHtml(data.details.pretty_format);
+                    html += '</div>';
+                    html += '</div>';
+                } else {
+                    html += '<div class="tenant-section">';
+                    html += '<h4>Pretty Format Output (JSON)</h4>';
+                    html += `<p><strong>Command:</strong> <code>${data.details.pretty_command}</code></p>`;
+                    html += '<p><em>No JSON output returned or parsing failed. This might indicate:</em></p>';
+                    html += '<ul>';
+                    html += '<li>ConfigMap does not have a "config" field in its data</li>';
+                    html += '<li>The "config" field is not valid JSON</li>';
+                    html += '<li>jq command is not available on the server</li>';
+                    html += '</ul>';
+                    html += '</div>';
+                }
+                
+                // Add debug sections if available and different from main outputs
+                if (data.details.raw_debug_output && data.details.raw_debug_output !== data.details.raw_format) {
+                    html += '<div class="tenant-section">';
+                    html += '<h4>Raw Command Debug Output</h4>';
+                    html += '<div class="database-view">';
+                    html += escapeHtml(data.details.raw_debug_output);
+                    html += '</div>';
+                    html += '</div>';
+                }
+                
+                if (data.details.pretty_debug_output && data.details.pretty_debug_output !== data.details.pretty_format) {
+                    html += '<div class="tenant-section">';
+                    html += '<h4>Pretty Command Debug Output</h4>';
+                    html += '<div class="database-view">';
+                    html += escapeHtml(data.details.pretty_debug_output);
+                    html += '</div>';
+                    html += '</div>';
+                }
+                
+                contentDiv.innerHTML = html;
+                
+                // Switch to details panel to show the result
+                outputDiv.style.display = 'none';
+                detailsDiv.style.display = 'block';
+                document.getElementById('panel-title').textContent = `ConfigMap: ${data.configmap} (Raw & Pretty)`;
+            } else {
+                console.log('DEBUG: Processing empty/null details response');
+                // Add message to command output
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line info';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> ConfigMap '${escapeHtml(data.configmap)}' details not found or empty.`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+            }
+        });
+
+        // Log Files event listeners
+        socket.on('log_files_response', function(data) {
+            updateLogFilesDropdown(data.log_files, data.error);
+        });
+
+        socket.on('log_file_content_response', function(data) {
+            console.log('DEBUG: Received log_file_content_response:', data);
+            
+            const outputDiv = document.getElementById('output');
+            const detailsDiv = document.getElementById('tenant-details');
+            const contentDiv = document.getElementById('tenant-info-content');
+            
+            if (data.error) {
+                console.log('DEBUG: Processing error response:', data.error);
+                // Add error to command output
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line error';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> Error getting log file content: ${escapeHtml(data.error)}`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+            } else if (data.content) {
+                console.log('DEBUG: Processing successful response with log content:', data.content);
+                
+                // Store the log content globally for pop-out functionality
+                window.currentLogContent = data.content;
+                
+                // Get filter info
+                const filterText = data.filter && data.filter !== 'all' ? ` (${data.filter} filter)` : '';
+                const linesText = data.lines || data.content.lines_requested || 250;
+                
+                // Display log file content
+                let html = `<div class="tenant-info-header">
+                    System Log File - Last ${linesText} Lines${filterText}
+                    <button class="popout-btn" onclick="popoutLogContent()" title="Open in new window">⧉</button>
+                </div>`;
+                
+                html += '<div class="tenant-section">';
+                html += '<h4>Log File Information</h4>';
+                html += `<div class="tenant-property">
+                    <div class="tenant-property-name">File Path:</div>
+                    <div class="tenant-property-value">${data.content.path}</div>
+                </div>`;
+                html += '</div>';
+                
+                // Add log file content with special formatting for pretty mode
+                html += '<div class="tenant-section">';
+                html += '<h4>Log File Content</h4>';
+                html += '<div class="database-view" style="max-height: 600px; overflow-y: auto;">';
+                
+                let logContent = data.content.content;
+                if (data.filter === 'pretty') {
+                    // First escape HTML, then apply pretty formatting
+                    logContent = escapeHtml(logContent);
+                    logContent = logContent.replace(/^.*[Ee][Rr][Rr][Oo][Rr].*$/gm, '<span style="color: #ff6b6b; font-weight: bold;">$&</span>');
+                    html += logContent;
+                } else {
+                    html += escapeHtml(logContent);
+                }
+                
+                html += '</div>';
+                html += '</div>';
+                
+                contentDiv.innerHTML = html;
+                
+                // Switch to details panel to show the result
+                outputDiv.style.display = 'none';
+                detailsDiv.style.display = 'block';
+                
+                // Extract filename from path for display
+                const filename = data.content.path.split('/').pop();
+                document.getElementById('panel-title').textContent = `Log File: ${filename}`;
+            } else {
+                console.log('DEBUG: Processing empty/null content response');
+                // Add message to command output
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line info';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> Log file '${escapeHtml(data.path)}' content not found or empty.`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+            }
+        });
+
+        // Helper functions
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showConnectionErrorPopup(errorDetails) {
+            // Remove any existing error popup
+            const existingPopup = document.getElementById('error-popup');
+            if (existingPopup) {
+                existingPopup.remove();
+            }
+
+            // Create popup overlay
+            const overlay = document.createElement('div');
+            overlay.id = 'error-popup-overlay';
+            overlay.className = 'error-popup-overlay';
+
+            // Create popup container
+            const popup = document.createElement('div');
+            popup.id = 'error-popup';
+            popup.className = 'error-popup';
+
+            // Create popup content
+            popup.innerHTML = `
+                <div class="error-popup-header">
+                    <h3>${errorDetails.title}</h3>
+                    <button class="error-popup-close" onclick="closeErrorPopup()">×</button>
+                </div>
+                <div class="error-popup-content">
+                    <div class="error-message">
+                        <strong>Error:</strong> ${errorDetails.simple_message}
+                    </div>
+                    
+                    <div class="error-details">
+                        <h4>📋 What happened:</h4>
+                        <p>${errorDetails.detailed_message.replace(/\n/g, '<br>')}</p>
+                    </div>
+                    
+                    <div class="error-suggestions">
+                        <h4>💡 Suggestions to fix:</h4>
+                        <ul>
+                            ${errorDetails.suggestions.map(suggestion => `<li>${suggestion}</li>`).join('')}
+                        </ul>
+                    </div>
+                    
+                    <div class="error-technical">
+                        <details>
+                            <summary><strong>🔧 Technical Details (Click to expand)</strong></summary>
+                            <div class="technical-error">
+                                <code>${escapeHtml(errorDetails.technical_error)}</code>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="error-popup-footer">
+                    <button class="btn-primary" onclick="closeErrorPopup()">Got it</button>
+                    <button class="btn-secondary" onclick="copyErrorDetails()">Copy Error Details</button>
+                </div>
+            `;
+
+            // Add to document
+            overlay.appendChild(popup);
+            document.body.appendChild(overlay);
+
+            // Store error details for copying
+            window.currentErrorDetails = errorDetails;
+
+            // Click overlay to close
+            overlay.addEventListener('click', function(e) {
+                if (e.target === overlay) {
+                    closeErrorPopup();
+                }
+            });
+        }
+
+        function closeErrorPopup() {
+            const popup = document.getElementById('error-popup-overlay');
+            if (popup) {
+                popup.remove();
+            }
+        }
+
+        function copyErrorDetails() {
+            if (window.currentErrorDetails) {
+                const details = window.currentErrorDetails;
+                const text = `${details.title}
+Error: ${details.simple_message}
+
+Details: ${details.detailed_message}
+
+Suggestions:
+${details.suggestions.map(s => `• ${s}`).join('\n')}
+
+Technical Error: ${details.technical_error}`;
+                
+                navigator.clipboard.writeText(text).then(() => {
+                    // Show brief confirmation
+                    const btn = document.querySelector('.btn-secondary');
+                    const originalText = btn.textContent;
+                    btn.textContent = 'Copied!';
+                    setTimeout(() => {
+                        btn.textContent = originalText;
+                    }, 2000);
+                }).catch(() => {
+                    // Fallback for older browsers
+                    alert('Please manually copy the error details from the popup');
+                });
+            }
+        }
+
+        function connect() {
+            const host = document.getElementById('host').value;
+            const username = document.getElementById('username').value;
+            const ssh_password = document.getElementById('ssh_password').value;
+            const admin_password = document.getElementById('admin_password').value;
+
+            if (!host || !username || !ssh_password || !admin_password) {
+                alert('Please fill in all connection fields');
+                return;
+            }
+
+            // Switch to output view to show connection logs
+            switchToOutput();
+
+            socket.emit('ssh_connect', {
+                host: host,
+                username: username,
+                ssh_password: ssh_password,
+                admin_password: admin_password
+            });
+        }
+
+        function disconnect() {
+            socket.emit('ssh_disconnect');
+        }
+
+        function runKubectl() {
+            if (!connected) {
+                alert('Please connect to server first');
+                return;
+            }
+            
+            // Automatically switch to command output view when running kubectl commands
+            switchToOutput();
+            
+            socket.emit('run_kubectl');
+        }
+
+        function buildTenantData() {
+            if (!connected) {
+                // Only show alert if this is a manual call (when connected is false and button is clicked)
+                // For automatic calls after connection, this check prevents execution
+                if (document.getElementById('tenant-btn').style.display !== 'none') {
+                    alert('Please connect to server first');
+                }
+                return;
+            }
+            
+            // Automatically switch to command output view when building tenant data
+            switchToOutput();
+            
+            socket.emit('build_tenant_data');
+        }
+
+        function clearOutput() {
+            socket.emit('clear_output');
+        }
+
+        function showTenantDatabase() {
+            if (!connected) {
+                alert('Please connect to server first');
+                return;
+            }
+            
+            // Check if button is enabled (meaning tenant data has been built)
+            const showDbBtn = document.getElementById('show-db-btn');
+            if (showDbBtn.disabled) {
+                alert('Please build tenant data first using "Build Tenant Data" button');
+                return;
+            }
+            
+            socket.emit('show_tenant_database');
+        }
+
+        function refreshTenantList() {
+            socket.emit('get_tenant_list');
+        }
+
+        function selectTenant() {
+            const select = document.getElementById('tenant-select');
+            const selectedTenant = select.value;
+            if (selectedTenant) {
+                // Clear previous tenant's Redis keys
+                currentTenantRedisKeys = [];
+                
+                socket.emit('select_tenant', { tenant: selectedTenant });
+                
+                // Show Redis and ConfigMaps sections
+                document.getElementById('redis-section').style.display = 'block';
+                document.getElementById('configmaps-section').style.display = 'block';
+                
+                // Load Redis keys for selected tenant
+                socket.emit('get_redis_keys', { tenant: selectedTenant });
+                
+                // Reset Redis keys dropdown and disable buttons
+                const redisSelect = document.getElementById('redis-keys-select');
+                redisSelect.innerHTML = '<option value="">-- Loading Redis keys... --</option>';
+                document.getElementById('refresh-keys-btn').disabled = false;
+                document.getElementById('view-key-btn').disabled = true;
+                
+                // Load ConfigMaps for selected tenant
+                socket.emit('get_configmaps', { tenant: selectedTenant });
+                
+                // Reset ConfigMaps dropdown and disable buttons
+                const configmapsSelect = document.getElementById('configmaps-select');
+                configmapsSelect.innerHTML = '<option value="">-- Loading ConfigMaps... --</option>';
+                document.getElementById('refresh-configmaps-btn').disabled = false;
+                document.getElementById('show-configmap-json-btn').disabled = true;
+            } else {
+                // Hide Redis and ConfigMaps sections if no tenant selected
+                document.getElementById('redis-section').style.display = 'none';
+                document.getElementById('configmaps-section').style.display = 'none';
+            }
+        }
+
+        function updateTenantDropdown(tenants) {
+            const select = document.getElementById('tenant-select');
+            select.innerHTML = '<option value="">-- Select a tenant --</option>';
+            tenants.forEach(tenant => {
+                const option = document.createElement('option');
+                option.value = tenant;
+                option.textContent = tenant;
+                select.appendChild(option);
+            });
+        }
+
+        function refreshRedisKeys() {
+            const tenantSelect = document.getElementById('tenant-select');
+            const selectedTenant = tenantSelect.value;
+            if (selectedTenant) {
+                const redisSelect = document.getElementById('redis-keys-select');
+                redisSelect.innerHTML = '<option value="">-- Refreshing Redis keys... --</option>';
+                socket.emit('get_redis_keys', { tenant: selectedTenant });
+                document.getElementById('view-key-btn').disabled = true;
+            }
+        }
+
+        function selectRedisKey() {
+            const select = document.getElementById('redis-keys-select');
+            const selectedKey = select.value;
+            document.getElementById('view-key-btn').disabled = !selectedKey;
+        }
+
+        function viewRedisKeyValue() {
+            const tenantSelect = document.getElementById('tenant-select');
+            const redisSelect = document.getElementById('redis-keys-select');
+            const selectedTenant = tenantSelect.value;
+            const selectedKey = redisSelect.value;
+            
+            console.log('DEBUG: viewRedisKeyValue called with tenant:', selectedTenant, 'key:', selectedKey);
+            
+            if (selectedTenant && selectedKey) {
+                // Add status message to command output
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line info';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> Getting Redis key value for tenant: ${escapeHtml(selectedTenant)}, key: ${escapeHtml(selectedKey)}`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+                
+                // Switch to output view to show the status
+                document.getElementById('output').style.display = 'block';
+                document.getElementById('tenant-details').style.display = 'none';
+                document.getElementById('panel-title').textContent = 'Command Execution Output';
+                
+                console.log('DEBUG: Emitting get_redis_key_value with data:', { tenant: selectedTenant, key: selectedKey });
+                socket.emit('get_redis_key_value', { tenant: selectedTenant, key: selectedKey });
+            } else {
+                console.log('DEBUG: Missing tenant or key selection');
+                alert('Please select both a tenant and a Redis key');
+            }
+        }
+
+        function updateRedisKeysDropdown(tenant, keys, error) {
+            const select = document.getElementById('redis-keys-select');
+            
+            if (error) {
+                select.innerHTML = `<option value="">Error: ${error}</option>`;
+                document.getElementById('view-key-btn').disabled = true;
+                return;
+            }
+            
+            select.innerHTML = '<option value="">-- Select a Redis key --</option>';
+            
+            if (keys && keys.length > 0) {
+                keys.forEach(key => {
+                    const option = document.createElement('option');
+                    option.value = key;
+                    option.textContent = key;
+                    select.appendChild(option);
+                });
+            } else {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = '-- No Redis keys found --';
+                select.appendChild(option);
+            }
+            
+            document.getElementById('view-key-btn').disabled = true;
+        }
+
+        // ConfigMaps Functions
+        function selectConfigMap() {
+            const select = document.getElementById('configmaps-select');
+            const jsonBtn = document.getElementById('show-configmap-json-btn');
+            
+            if (select.value) {
+                jsonBtn.disabled = false;
+            } else {
+                jsonBtn.disabled = true;
+            }
+        }
+
+        function refreshConfigMaps() {
+            const tenantSelect = document.getElementById('tenant-select');
+            const selectedTenant = tenantSelect.value;
+            
+            if (selectedTenant) {
+                const configmapsSelect = document.getElementById('configmaps-select');
+                configmapsSelect.innerHTML = '<option value="">-- Refreshing ConfigMaps... --</option>';
+                document.getElementById('show-configmap-json-btn').disabled = true;
+                
+                socket.emit('get_configmaps', { tenant: selectedTenant });
+            }
+        }
+
+        function showConfigMapJSON() {
+            const tenantSelect = document.getElementById('tenant-select');
+            const configmapSelect = document.getElementById('configmaps-select');
+            const selectedTenant = tenantSelect.value;
+            const selectedConfigMap = configmapSelect.value;
+            
+            console.log('DEBUG: showConfigMapJSON called with tenant:', selectedTenant, 'configmap:', selectedConfigMap);
+            
+            if (selectedTenant && selectedConfigMap) {
+                // Add status message to command output
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line info';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> Getting ConfigMap details for tenant: ${escapeHtml(selectedTenant)}, configmap: ${escapeHtml(selectedConfigMap)}`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+                
+                // Add raw command line
+                const rawCommandLine = document.createElement('div');
+                rawCommandLine.className = 'output-line command';
+                rawCommandLine.innerHTML = `<span class="timestamp">[${timestamp}]</span> Raw Format: kubectl describe configmap ${escapeHtml(selectedConfigMap)} -n ${escapeHtml(selectedTenant)}`;
+                output.appendChild(rawCommandLine);
+                output.scrollTop = output.scrollHeight;
+                
+                // Add pretty command line
+                const prettyCommandLine = document.createElement('div');
+                prettyCommandLine.className = 'output-line command';
+                prettyCommandLine.innerHTML = `<span class="timestamp">[${timestamp}]</span> Pretty Format: kubectl get configmap ${escapeHtml(selectedConfigMap)} -n ${escapeHtml(selectedTenant)} -o json | jq ".data.config | fromjson"`;
+                output.appendChild(prettyCommandLine);
+                output.scrollTop = output.scrollHeight;
+                
+                // Switch to output view to show the status
+                document.getElementById('output').style.display = 'block';
+                document.getElementById('tenant-details').style.display = 'none';
+                document.getElementById('panel-title').textContent = 'Command Execution Output';
+                
+                console.log('DEBUG: Emitting get_configmap_json_details with data:', { tenant: selectedTenant, configmap: selectedConfigMap });
+                socket.emit('get_configmap_json_details', { tenant: selectedTenant, configmap: selectedConfigMap });
+            } else {
+                console.log('DEBUG: Missing tenant or configmap selection');
+                alert('Please select both a tenant and a ConfigMap');
+            }
+        }
+
+        function updateConfigMapsDropdown(tenant, configmaps, error) {
+            const select = document.getElementById('configmaps-select');
+            
+            if (error) {
+                select.innerHTML = `<option value="">Error: ${error}</option>`;
+                document.getElementById('show-configmap-json-btn').disabled = true;
+                return;
+            }
+            
+            select.innerHTML = '<option value="">-- Select a ConfigMap --</option>';
+            
+            if (configmaps && configmaps.length > 0) {
+                configmaps.forEach(configmap => {
+                    const option = document.createElement('option');
+                    option.value = configmap.name;
+                    option.textContent = `${configmap.name} (Data: ${configmap.data_count}, Age: ${configmap.age})`;
+                    select.appendChild(option);
+                });
+            } else {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = '-- No ConfigMaps found --';
+                select.appendChild(option);
+            }
+            
+            document.getElementById('show-configmap-json-btn').disabled = true;
+        }
+
+        // Log Files Functions
+        // Note: Log files are now automatically scanned during tenant data building
+
+        function selectLogFile() {
+            const select = document.getElementById('logs-select');
+            const viewBtn = document.getElementById('view-log-btn');
+            
+            if (select.value) {
+                viewBtn.disabled = false;
+            } else {
+                viewBtn.disabled = true;
+            }
+        }
+
+        function viewLogFile() {
+            const logsSelect = document.getElementById('logs-select');
+            const logLinesSelect = document.getElementById('log-lines');
+            const logFilterSelect = document.getElementById('log-filter');
+            
+            const selectedLogPath = logsSelect.value;
+            const numLines = parseInt(logLinesSelect.value) || 1500;
+            const logFilter = logFilterSelect.value;
+            
+            console.log('DEBUG: viewLogFile called with path:', selectedLogPath, 'lines:', numLines, 'filter:', logFilter);
+            
+            if (selectedLogPath) {
+                // Add status message to command output
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line info';
+                const timestamp = new Date().toLocaleTimeString();
+                const filename = selectedLogPath.split('/').pop();
+                const filterText = logFilter === 'all' ? '' : ` (${logFilter} filter)`;
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> Getting last ${numLines} lines from log file: ${escapeHtml(filename)}${filterText}`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+                
+                // Build command based on filter
+                let commandText = `tail -n ${numLines} "${selectedLogPath}"`;
+                if (logFilter === 'errors') {
+                    commandText += ' | grep -i error | sed "s/^/  /"';
+                } else if (logFilter === 'pretty') {
+                    commandText += ' | sed "/[Ee][Rr][Rr][Oo][Rr]/i\\"';
+                }
+                
+                // Add command line
+                const commandLine = document.createElement('div');
+                commandLine.className = 'output-line command';
+                commandLine.innerHTML = `<span class="timestamp">[${timestamp}]</span> Command: ${escapeHtml(commandText)}`;
+                output.appendChild(commandLine);
+                output.scrollTop = output.scrollHeight;
+                
+                // Switch to output view to show the status
+                switchToOutput();
+                
+                console.log('DEBUG: Emitting get_log_file_content with path:', selectedLogPath, 'lines:', numLines, 'filter:', logFilter);
+                socket.emit('get_log_file_content', { path: selectedLogPath, lines: numLines, filter: logFilter });
+            } else {
+                console.log('DEBUG: No log file selected');
+                alert('Please select a log file first');
+            }
+        }
+
+        function updateLogFilesDropdown(logFiles, error) {
+            const select = document.getElementById('logs-select');
+            
+            if (error) {
+                select.innerHTML = `<option value="">Error: ${error}</option>`;
+                document.getElementById('view-log-btn').disabled = true;
+                return;
+            }
+            
+            select.innerHTML = '<option value="">-- Select a log file --</option>';
+            
+            if (logFiles && Object.keys(logFiles).length > 0) {
+                // Create optgroups for each directory
+                for (const [directory, files] of Object.entries(logFiles)) {
+                    const optgroup = document.createElement('optgroup');
+                    optgroup.label = directory;
+                    
+                    files.forEach(file => {
+                        const option = document.createElement('option');
+                        option.value = file.path;
+                        option.textContent = file.name;
+                        optgroup.appendChild(option);
+                    });
+                    
+                    select.appendChild(optgroup);
+                }
+            } else {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = '-- No log files found --';
+                select.appendChild(option);
+            }
+            
+            document.getElementById('view-log-btn').disabled = true;
+        }
+
+        function showLogsHelp() {
+            // Create overlay
+            const overlay = document.createElement('div');
+            overlay.className = 'help-overlay';
+            overlay.onclick = hideLogsHelp;
+            
+            // Create popup
+            const popup = document.createElement('div');
+            popup.className = 'help-popup';
+            popup.id = 'logs-help-popup';
+            
+            popup.innerHTML = `
+                <button class="help-popup-close" onclick="hideLogsHelp()">×</button>
+                <h4>System Logs - Path Information</h4>
+                <div class="help-popup-content">
+                    <p><strong>Log File Locations:</strong></p>
+                    <ul>
+                        <li><code>/var/log/versa/vms/apps/*</code><br>
+                            <small>All application log files in subdirectories</small></li>
+                        <li><code>/var/log/versa/vms/vms-admin.log</code><br>
+                            <small>VMS administration log file</small></li>
+                    </ul>
+                    <p><strong>Features:</strong></p>
+                    <ul>
+                        <li>Displays last 250 lines of selected log file</li>
+                        <li>Excludes compressed (.gz) files</li>
+                        <li>Organized by application directory</li>
+                    </ul>
+                </div>
+            `;
+            
+            // Add to document
+            document.body.appendChild(overlay);
+            document.body.appendChild(popup);
+            
+            // Prevent popup from closing when clicking inside it
+            popup.onclick = function(e) {
+                e.stopPropagation();
+            };
+        }
+
+        function hideLogsHelp() {
+            const overlay = document.querySelector('.help-overlay');
+            const popup = document.getElementById('logs-help-popup');
+            
+            if (overlay) {
+                document.body.removeChild(overlay);
+            }
+            if (popup) {
+                document.body.removeChild(popup);
+            }
+        }
+
+        // Close help popup with Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                hideLogsHelp();
+            }
+        });
+
+        function popoutLogContent() {
+            if (!window.currentLogContent) {
+                alert('No log content available to pop out');
+                return;
+            }
+            
+            const logData = window.currentLogContent;
+            const filename = logData.path.split('/').pop();
+            
+            // Create HTML content for the pop-out window
+            const popoutHtml = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log File: ${filename} - VMS Debug Tool</title>
+    <style>
+        body {
+            font-family: 'Consolas', 'Monaco', monospace;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        
+        .header {
+            background-color: #007acc;
+            color: white;
+            padding: 15px 20px;
+            margin: -20px -20px 20px -20px;
+            border-radius: 0;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 18px;
+        }
+        
+        .info-section {
+            background-color: white;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: 150px 1fr;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .info-label {
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .info-value {
+            font-family: 'Consolas', monospace;
+            color: #333;
+        }
+        
+        .content-section {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 6px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow-x: auto;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-height: calc(100vh - 250px);
+            overflow-y: auto;
+        }
+        
+        .content-section::-webkit-scrollbar {
+            width: 12px;
+        }
+        
+        .content-section::-webkit-scrollbar-track {
+            background-color: #1b2e1b;
+            border-radius: 6px;
+        }
+        
+        .content-section::-webkit-scrollbar-thumb {
+            background-color: #4caf50;
+            border-radius: 6px;
+            border: 2px solid #1b2e1b;
+        }
+        
+        .content-section::-webkit-scrollbar-thumb:hover {
+            background-color: #66bb6a;
+        }
+        
+        .close-info {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #007acc;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 11px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📄 Log File: ${escapeHtml(filename)}</h1>
+    </div>
+    
+    <div class="info-section">
+        <div class="info-grid">
+            <div class="info-label">File Path:</div>
+            <div class="info-value">${escapeHtml(logData.path)}</div>
+        </div>
+    </div>
+    
+    <div class="content-section">${escapeHtml(logData.content)}</div>
+    
+    <div class="close-info">
+        💡 Close this window to return to the main interface
+    </div>
+</body>
+</html>`;
+
+            // Open pop-out window
+            const popoutWindow = window.open(
+                '', 
+                'logfile_' + Date.now(), 
+                'width=1000,height=700,scrollbars=yes,resizable=yes,location=no,menubar=no,toolbar=no'
+            );
+            
+            if (popoutWindow) {
+                popoutWindow.document.write(popoutHtml);
+                popoutWindow.document.close();
+                
+                // Focus the new window
+                popoutWindow.focus();
+                
+                // Add status message to main interface
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line success';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> ✓ Log file opened in pop-out window: ${escapeHtml(filename)}`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+                
+                // Switch back to command output view
+                switchToOutput();
+            } else {
+                alert('Pop-out window was blocked by browser. Please allow pop-ups for this site and try again.');
+            }
+        }
+
+        function popoutConfigMapContent() {
+            if (!window.currentConfigMapContent) {
+                alert('No ConfigMap content available to pop out');
+                return;
+            }
+            
+            const configMapData = window.currentConfigMapContent;
+            const tenant = window.currentConfigMapTenant;
+            const configMapName = window.currentConfigMapName;
+            
+            // Create HTML content for the ConfigMap pop-out window
+            const popoutHtml = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConfigMap: ${configMapName} (${tenant}) - VMS Debug Tool</title>
+    <style>
+        body {
+            font-family: 'Consolas', 'Monaco', monospace;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        
+        .header {
+            background-color: #007acc;
+            color: white;
+            padding: 15px 20px;
+            margin: -20px -20px 20px -20px;
+            border-radius: 0;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 18px;
+        }
+        
+        .info-section, .content-section {
+            background-color: white;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: 150px 1fr;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .info-label {
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .info-value {
+            font-family: 'Consolas', monospace;
+            color: #333;
+        }
+        
+        .content-area {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #007acc;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #007acc;
+            padding-bottom: 5px;
+        }
+        
+        .close-info {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #007acc;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 11px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>⚙️ ConfigMap: ${escapeHtml(configMapName)} (${escapeHtml(tenant)})</h1>
+    </div>
+    
+    <div class="info-section">
+        <div class="section-title">ConfigMap Information</div>
+        <div class="info-grid">
+            <div class="info-label">Tenant/Namespace:</div>
+            <div class="info-value">${escapeHtml(tenant)}</div>
+            
+            <div class="info-label">ConfigMap Name:</div>
+            <div class="info-value">${escapeHtml(configMapName)}</div>
+            
+            <div class="info-label">Timestamp:</div>
+            <div class="info-value">${configMapData.timestamp}</div>
+        </div>
+    </div>
+    
+    ${configMapData.raw_format ? `
+    <div class="content-section">
+        <div class="section-title">Raw Format Output</div>
+        <p><strong>Command:</strong> <code>${escapeHtml(configMapData.raw_command)}</code></p>
+        <div class="content-area">${escapeHtml(configMapData.raw_format)}</div>
+    </div>
+    ` : ''}
+    
+    ${configMapData.pretty_format ? `
+    <div class="content-section">
+        <div class="section-title">Pretty Format Output (JSON)</div>
+        <p><strong>Command:</strong> <code>${escapeHtml(configMapData.pretty_command)}</code></p>
+        <div class="content-area">${escapeHtml(configMapData.pretty_format)}</div>
+    </div>
+    ` : `
+    <div class="content-section">
+        <div class="section-title">Pretty Format Output (JSON)</div>
+        <p><strong>Command:</strong> <code>${escapeHtml(configMapData.pretty_command)}</code></p>
+        <p><em>No JSON output returned or parsing failed. This might indicate:</em></p>
+        <ul>
+            <li>ConfigMap does not have a "config" field in its data</li>
+            <li>The "config" field is not valid JSON</li>
+            <li>jq command is not available on the server</li>
+        </ul>
+    </div>
+    `}
+    
+    <div class="close-info">
+        💡 Close this window to return to the main interface
+    </div>
+</body>
+</html>`;
+
+            // Open pop-out window
+            const popoutWindow = window.open(
+                '', 
+                'configmap_' + Date.now(), 
+                'width=1200,height=800,scrollbars=yes,resizable=yes,location=no,menubar=no,toolbar=no'
+            );
+            
+            if (popoutWindow) {
+                popoutWindow.document.write(popoutHtml);
+                popoutWindow.document.close();
+                
+                // Focus the new window
+                popoutWindow.focus();
+                
+                // Add status message to main interface
+                const output = document.getElementById('output');
+                const line = document.createElement('div');
+                line.className = 'output-line success';
+                const timestamp = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timestamp}]</span> ✓ ConfigMap opened in pop-out window: ${escapeHtml(configMapName)}`;
+                output.appendChild(line);
+                output.scrollTop = output.scrollHeight;
+                
+                // Switch back to command output view
+                switchToOutput();
+            } else {
+                alert('Pop-out window was blocked by browser. Please allow pop-ups for this site and try again.');
+            }
+        }
+
+        function switchToOutput() {
+            document.getElementById('output').style.display = 'block';
+            document.getElementById('tenant-details').style.display = 'none';
+            document.getElementById('panel-title').textContent = 'Command Execution Output';
+        }
+
+        function displayTenantInfo(tenant, info, error) {
+            const outputDiv = document.getElementById('output');
+            const detailsDiv = document.getElementById('tenant-details');
+            const contentDiv = document.getElementById('tenant-info-content');
+            
+            if (error) {
+                contentDiv.innerHTML = `<div class="tenant-info-header">Error</div><p>${error}</p>`;
+            } else if (info) {
+                let html = `<div class="tenant-info-header">Tenant Details: ${tenant}</div>`;
+                
+                // Basic Information
+                html += '<div class="tenant-section">';
+                html += '<h4>Basic Information</h4>';
+                html += `<div class="tenant-property">
+                    <div class="tenant-property-name">Tenant Name:</div>
+                    <div class="tenant-property-value">${tenant}</div>
+                </div>`;
+                
+                const services = info.services || [];
+                html += `<div class="tenant-property">
+                    <div class="tenant-property-name">Services:</div>
+                    <div class="tenant-property-value">${services.join(', ') || 'None'}</div>
+                </div>`;
+                html += '</div>';
+                
+                // Redis Information
+                if (info.redis_info) {
+                    html += '<div class="tenant-section">';
+                    html += '<h4>Redis Service Information</h4>';
+                    const redis = info.redis_info;
+                    
+                    Object.entries(redis).forEach(([key, value]) => {
+                        html += `<div class="tenant-property">
+                            <div class="tenant-property-name">${key.replace('_', ' ').toUpperCase()}:</div>
+                            <div class="tenant-property-value">${value || 'N/A'}</div>
+                        </div>`;
+                    });
+                    html += '</div>';
+                } else {
+                    html += '<div class="tenant-section">';
+                    html += '<h4>Redis Service Information</h4>';
+                    html += '<p>No Redis service found for this tenant</p>';
+                    html += '</div>';
+                }
+                
+                // Redis Keys Information
+                html += '<div class="tenant-section">';
+                html += '<h4>Redis Keys Information</h4>';
+                if (info.redis_info && currentTenantRedisKeys.length > 0) {
+                    html += `<div class="tenant-property">
+                        <div class="tenant-property-name">Total Redis Keys:</div>
+                        <div class="tenant-property-value">${currentTenantRedisKeys.length}</div>
+                    </div>`;
+                    
+                    html += '<h5>Available Redis Keys:</h5>';
+                    html += '<div style="max-height: 200px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 4px; padding: 10px; background-color: #f8f9fa;">';
+                    
+                    currentTenantRedisKeys.forEach((key, index) => {
+                        html += `<div class="tenant-property" style="margin-bottom: 5px; font-size: 11px;">
+                            <div class="tenant-property-name" style="min-width: 40px;">${index + 1}.</div>
+                            <div class="tenant-property-value" style="font-family: 'Consolas', monospace; word-break: break-all;">${escapeHtml(key)}</div>
+                        </div>`;
+                    });
+                    
+                    html += '</div>';
+                    html += '<p style="margin-top: 10px; font-size: 11px; color: #6c757d;"><em>Use the Redis Keys section in the left panel to view individual key values.</em></p>';
+                } else if (info.redis_info && currentTenantRedisKeys.length === 0) {
+                    html += '<p>Redis service available but no keys found or keys are still loading...</p>';
+                    html += '<p style="font-size: 11px; color: #6c757d;"><em>Keys may still be loading. Check the Redis Keys section in the left panel.</em></p>';
+                } else {
+                    html += '<p>No Redis service found for this tenant</p>';
+                }
+                html += '</div>';
+
+                // ConfigMaps Information
+                if (info.configmaps_info) {
+                    html += '<div class="tenant-section">';
+                    html += '<h4>ConfigMaps Information</h4>';
+                    const configmaps = info.configmaps_info;
+                    
+                    html += `<div class="tenant-property">
+                        <div class="tenant-property-name">Total ConfigMaps:</div>
+                        <div class="tenant-property-value">${configmaps.total_configmaps || 0}</div>
+                    </div>`;
+                    
+                    if (configmaps.configmaps && configmaps.configmaps.length > 0) {
+                        html += '<h5>ConfigMaps List:</h5>';
+                        configmaps.configmaps.forEach((cm, index) => {
+                            html += `<div class="tenant-property">
+                                <div class="tenant-property-name">${index + 1}. ${cm.name}:</div>
+                                <div class="tenant-property-value">Data: ${cm.data_count}, Age: ${cm.age}</div>
+                            </div>`;
+                        });
+                    }
+                    html += '</div>';
+                } else {
+                    html += '<div class="tenant-section">';
+                    html += '<h4>ConfigMaps Information</h4>';
+                    html += '<p>No ConfigMaps found for this tenant</p>';
+                    html += '</div>';
+                }
+                
+                contentDiv.innerHTML = html;
+            }
+            
+            outputDiv.style.display = 'none';
+            detailsDiv.style.display = 'block';
+            document.getElementById('panel-title').textContent = `Tenant Information: ${tenant}`;
+        }
+
+        function displayTenantDatabase(database) {
+            const outputDiv = document.getElementById('output');
+            const detailsDiv = document.getElementById('tenant-details');
+            const contentDiv = document.getElementById('tenant-info-content');
+            
+            let html = '<div class="tenant-info-header">Complete Tenant Database</div>';
+            html += '<div class="database-view">';
+            html += JSON.stringify(database, null, 2);
+            html += '</div>';
+            
+            contentDiv.innerHTML = html;
+            
+            outputDiv.style.display = 'none';
+            detailsDiv.style.display = 'block';
+            document.getElementById('panel-title').textContent = 'Tenant Database';
+        }
+    </script>
+</body>
+</html>
